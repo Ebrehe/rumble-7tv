@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Rumble 7TV Emojileri (bondbugunhangikarida)
 // @namespace    rumble-7tv
-// @version      1.5.0
-// @description  Rumble canlı sohbetinde bondbugunhangikarida kanalının 7TV emojilerini gösterir. Panel, otomatik tamamlama, Twitch tarzı tiyatro modu, düşük gecikme ve silinen mesajları gösterme içerir.
+// @version      1.6.0
+// @description  Rumble canlı sohbetinde bondbugunhangikarida kanalının 7TV emojilerini gösterir. Panel, otomatik tamamlama, Twitch tarzı tiyatro modu, düşük gecikme, yanıtlama ve silinen mesajları gösterme içerir.
 // @match        https://rumble.com/*
 // @homepageURL  https://github.com/Ebrehe/rumble-7tv
 // @updateURL    https://raw.githubusercontent.com/Ebrehe/rumble-7tv/main/rumble-7tv.user.js
@@ -241,6 +241,12 @@
     .r7tv-ll { font: 700 11px system-ui, sans-serif !important; }
     .r7tv-ll.r7tv-on { color: #85c742 !important; }
 
+    .chat-history--row:has(> .r7tv-reply) { position: relative; background: #ffffff14; }
+    .r7tv-reply { position: absolute; top: 0; right: 4px; width: 26px; height: 24px; padding: 4px; display: flex; align-items: center;
+      justify-content: center; background: #14181d; color: #fff; border: 1px solid #38444f; border-radius: 6px; cursor: pointer; }
+    .r7tv-reply:hover { background: #85c742; color: #000; }
+    .js-moderate-btn ~ .r7tv-reply { right: 36px; } /* moderatör menüsünün üstüne binmesin */
+
     .r7tv-deleted { text-decoration: line-through; }
     .r7tv-deleted .r7tv-emote::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid currentColor; }
 
@@ -431,6 +437,36 @@
   });
 
   document.body.append(panel, menu);
+
+  // ---- Yanıtla ----
+  // Tek düğme vardır; fare hangi mesajın üstündeyse oraya taşınır.
+  const replyButton = document.createElement('button');
+  replyButton.type = 'button';
+  replyButton.className = 'r7tv-reply';
+  replyButton.title = 'Yanıtla';
+  replyButton.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
+    'stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 4 10l5 5"/><path d="M4 10h10a6 6 0 0 1 6 6v3"/></svg>';
+  let replyTag = ''; // kutunun başına en son eklenen etiket
+
+  document.addEventListener('mouseover', (ev) => {
+    const row = ev.target.closest?.('#chat-history-list > .js-chat-history-item[data-username]');
+    if (!row || !getInput()) replyButton.remove();
+    else if (replyButton.parentElement !== row) row.append(replyButton);
+  });
+
+  replyButton.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const input = getInput();
+    const name = replyButton.parentElement?.dataset.username;
+    if (!input || !name) return;
+    const tag = `@${name} `;
+    // Başka birine yanıt seçildiyse önceki etiketin yerine geçer.
+    const old = [tag, replyTag].find((t) => t && input.value.startsWith(t)) || '';
+    if (!replaceRange(input, 0, old.length, tag)) return;
+    replyTag = tag;
+    input.setSelectionRange(input.value.length, input.value.length);
+  });
 
   // Tiyatro modu açılıp kapanınca player yeni boyuta göre kendini ayarlasın.
   let theater = document.body.classList.contains('theater-mode');

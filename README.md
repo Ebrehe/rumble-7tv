@@ -16,6 +16,7 @@ Chrome veya Brave'de çalışmazsa eklentiler sayfasında Tampermonkey → Ayrı
 - **Emoji paneli:** Mesaj kutusundaki **7TV** düğmesiyle açılır, arama yapılabilir.
 - **Otomatik tamamlama:** Adın başını yazıp `Tab`'a bas ya da `:ad` yazıp listeden seç.
 - **Tiyatro modu:** Player'ın tiyatro düğmesi ekranda yalnızca player'ı ve sohbeti bırakır.
+- **Yanıtla:** Mesajın üstüne gelince çıkan ok, yazanın `@adını` mesaj kutusunun başına ekler.
 - **Silinen mesajlar:** Sayfa açıkken silinen mesajlar üstü çizili görünmeye devam eder.
 - **Düşük gecikme:** Sohbetin üstündeki düğmeyle açılıp kapanır. Üzerindeki sayı, canlının kaç saniye gerisinde olduğundur.
 
