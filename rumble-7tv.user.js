@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Rumble 7TV Emojileri (bondbugunhangikarida)
 // @namespace    rumble-7tv
-// @version      1.4.1
-// @description  Rumble canlı sohbetinde bondbugunhangikarida kanalının 7TV emojilerini gösterir. Panel, otomatik tamamlama, Twitch tarzı tiyatro modu ve düşük gecikme modu içerir.
+// @version      1.5.0
+// @description  Rumble canlı sohbetinde bondbugunhangikarida kanalının 7TV emojilerini gösterir. Panel, otomatik tamamlama, Twitch tarzı tiyatro modu, düşük gecikme ve silinen mesajları gösterme içerir.
 // @match        https://rumble.com/*
 // @homepageURL  https://github.com/Ebrehe/rumble-7tv
 // @updateURL    https://raw.githubusercontent.com/Ebrehe/rumble-7tv/main/rumble-7tv.user.js
@@ -120,16 +120,60 @@
   }
 
   function scan(root) {
-    if (!emotes.size) return;
     const messages = new Set(root.querySelectorAll(MESSAGE));
     const own = root.nodeType === Node.ELEMENT_NODE && root.closest(MESSAGE);
     if (own) messages.add(own);
     if (!messages.size) return;
+    messages.forEach(remember);
+    if (!emotes.size) return;
 
     const box = getScroller();
     const atBottom = box && box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     messages.forEach(processMessage);
     if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  // ---- Silinen mesajlar ----
+  // Rumble silinen mesajın metnini uyarı yazısıyla değiştirir. İlk hali saklanıp üstü çizili gösterilir.
+  const DELETED = 'chat-history--row--deleted';
+  const originals = new WeakMap();
+
+  function remember(message) {
+    const row = message.closest('.js-chat-history-item');
+    if (!row || row.classList.contains(DELETED) || originals.has(message)) return;
+    originals.set(message, [...message.childNodes].map((n) => n.cloneNode(true)));
+  }
+
+  function restoreDeleted(row) {
+    const message = row.querySelector('.js-chat-message');
+    const nodes = originals.get(message);
+    if (!nodes) return;
+    message.classList.add('r7tv-deleted');
+    message.title = 'Bu mesaj silindi';
+    message.replaceChildren(...nodes.map((n) => {
+      const copy = n.cloneNode(true);
+      if (copy.nodeName !== 'IMG') return copy;
+      // Resimlerin üstünü çizmek için sarmalayıcı gerekir.
+      const wrap = document.createElement('span');
+      wrap.className = 'r7tv-emote';
+      wrap.append(copy);
+      return wrap;
+    }));
+  }
+
+  let watchedList = null;
+  const deleteObserver = new MutationObserver((records) => {
+    for (const rec of records) {
+      if (rec.target.classList.contains(DELETED)) restoreDeleted(rec.target);
+    }
+  });
+
+  function watchDeletions() {
+    const list = document.querySelector('#chat-history-list');
+    if (!list || list === watchedList) return;
+    watchedList = list;
+    deleteObserver.disconnect();
+    deleteObserver.observe(list, { subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 
   // ---- Mesaj kutusu ----
@@ -196,6 +240,9 @@
 
     .r7tv-ll { font: 700 11px system-ui, sans-serif !important; }
     .r7tv-ll.r7tv-on { color: #85c742 !important; }
+
+    .r7tv-deleted { text-decoration: line-through; }
+    .r7tv-deleted .r7tv-emote::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid currentColor; }
 
     /* Tiyatro modu: ekranda yalnızca player ve sohbet kalır */
     html:has(body.theater-mode) { overflow: hidden !important; }
@@ -543,6 +590,10 @@
       }
     }
   }).observe(document.body, { childList: true, subtree: true });
+
+  scan(document);
+  watchDeletions();
+  setInterval(watchDeletions, 2000);
 
   addButtons();
   setInterval(addButtons, 2000);
